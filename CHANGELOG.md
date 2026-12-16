@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- LibClassicSwingTimerAPI is now pinned to v2.3.1 (LibStub MINOR 40), its
+  WoW: Forever hunter release: a melee swing resets the ranged swing, a
+  failed Auto Shot no longer cuts the ranged bar short, Aimed Shot no
+  longer fires a false clip, and Rapid Fire times shots in flight and its
+  fade correctly. The addon now requires that build.
+
+### Fixed
+
+- Hunters: the ranged bar no longer flashes the red interrupt on every
+  melee swing. The library's melee-weave ranged reset restarts the bar
+  quietly; a cast that resets the ranged swing still flashes.
+- The teal haste pop no longer plays when Rapid Fire fades and the swing
+  in flight gets longer.
+
 ## [1.0.0-beta7] - 2026-11-09
 
 ### Fixed

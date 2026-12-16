@@ -1271,11 +1271,25 @@ function Bars:SwingStart(hand, speed, expirationTime, isUpdate, reason)
 	if not isUpdate then
 		local now = GetTime()
 		local inFlight = bar.active and bar.expiration and bar.expiration > now + 0.05
+		if hand ~= "ranged" and reason == "swing" then
+			-- Remembered for the melee-weave ranged reset below. GetTime()
+			-- is constant within a frame, and the library fires the ranged
+			-- reset from the same PLAYER_SWING call as this START.
+			self.meleeSwingAt = now
+		end
 		if reason == "attack" then
 			-- The library's combat-enter off-hand re-anchor (reason argument,
 			-- MINOR 38+): the hand restarts without a cut. The fallback tree
 			-- below misreads an in-flight one as a cast reset and would flash
 			-- red on attack-toggle stutter; the named reason stays quiet.
+		elseif reason == "reset" and hand == "ranged" and self.meleeSwingAt == now then
+			-- A hunter's melee swing restarts the ranged swing on WoW: Forever
+			-- (library v2.3.1, LibStub MINOR 40): the library fires a ranged
+			-- "reset" START in the same frame as the melee swing's START. It
+			-- is the weave's normal cadence, not a cut shot - the red
+			-- treatment would flash on every melee swing - so the bar just
+			-- restarts. Cast resets of the ranged swing arrive in frames of
+			-- their own and keep the treatment.
 		elseif reason == "reset" then
 			-- A named reset plays the red interrupt treatment even on a
 			-- parked bar: the swing that just landed is gone either way, and
@@ -1335,8 +1349,13 @@ function Bars:SwingStart(hand, speed, expirationTime, isUpdate, reason)
 			elseif reason == "haste" then
 				-- A named dynamic-haste rescale (Rapid Fire-class): the
 				-- teal pop, even when the shortened landing falls inside
-				-- the fallback's reschedule window.
-				self:HasteFeedback(bar)
+				-- the fallback's reschedule window. Only a rescale that
+				-- lands earlier pops: the library's Rapid Fire fade
+				-- re-time (v2.3.1) can push a shot later, under the same
+				-- reason.
+				if not bar.expiration or expirationTime < bar.expiration then
+					self:HasteFeedback(bar)
+				end
 			elseif not reason then
 				-- Fallback, library builds without the reason argument: on
 				-- WoW: Forever a mid-swing ranged UPDATE is either the
@@ -1376,7 +1395,12 @@ function Bars:SwingStart(hand, speed, expirationTime, isUpdate, reason)
 		-- early-landing detection above remains the fallback for library builds
 		-- without the parry fix, where the hastened swing lands early and the
 		-- stop-grace logic classifies it.
-		if not reason or reason == "parry" or reason == "haste" then
+		-- A "haste" UPDATE that lengthens the swing is the Rapid Fire fade
+		-- (library v2.3.1: the melee swings in flight slow back down by the
+		-- buff's factor), not a haste: it stays quiet, the bar just follows
+		-- the later landing.
+		if not reason or reason == "parry"
+			or (reason == "haste" and (not bar.expiration or expirationTime < bar.expiration)) then
 			self:HasteFeedback(bar)
 		end
 	end
