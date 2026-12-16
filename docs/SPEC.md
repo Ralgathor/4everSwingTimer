@@ -74,7 +74,9 @@ verification surface; see the status note.)
 
 ## 3. Target platform
 
-**WoW: Forever only** (amended 2026-09-28 at implementation time):
+**WoW: Forever only** (amended 2026-09-28 at implementation time). The game
+went live on 2026-11-04; the live interface is reported as 16001, unchanged
+from the beta (confirm in game with `/dump select(4, GetBuildInfo())`):
 
 ```
 ## Interface: 16001
@@ -255,7 +257,8 @@ Library-level facts the addon must present honestly, not hide:
 
 ## 7. Verification checklist (in-game)
 
-Forever beta:
+WoW: Forever (first run on the beta client; rerun on the live client, which
+launched 2026-11-04, before the 1.0.0 release):
 
 1. Fresh login: no bars, no errors, native-timer notice only if CVar enabled.
 2. Melee dummy: MH bar appears per swing, drains, disappears; cadence matches
@@ -348,8 +351,9 @@ Resolved (2026-09-28):
 
 Remaining open (advisory, none block repo creation):
 
-1. CurseForge/Wago name-uniqueness check for `4everSwingTimer` — do before
-   publishing, not before coding. Known: "ForeverSwingTimer" is taken on GitHub
+1. ~~CurseForge/Wago name-uniqueness check for `4everSwingTimer`~~ - done:
+   the addon is published on both (TOC `X-Curse-Project-ID`, `X-Wago-ID`).
+   Original note: do before publishing, not before coding. Known: "ForeverSwingTimer" is taken on GitHub
    (RevoltLive85, single-commit backup repo, no releases — section 10.2);
    `4everSwingTimer` is distinct from it and every listed addon.
 2. Bar default style (drain-down recommended) and shipped texture set — decide
@@ -584,7 +588,7 @@ library's events change):
 
 | Item | Decision |
 |---|---|
-| Melee swing restarts the ranged reload (ASF claim) | **Confirmed on the beta (2026-10-14), deferred until launch.** The forever-hunter wiki (Forever Beta Changes) and in-game play agree: melee attacks reset the ranged swing timer. It may be a beta bug (intent unclear), so it is not modeled until live behavior settles it. Until then the ranged expiry is wrong after every melee swing on a hunter in melee: on Forever the ranged swing anchors only on `PLAYER_SWING` type 2 (584-641). If it survives launch, the fix belongs in the library (restart ranged on a main-hand anchor while ranged is active), unless the engine fires a type 2 anchor at the reset. |
+| Melee swing restarts the ranged reload (ASF claim) | **Resolved 2026-12-16: modeled in the library from v2.3.1 (its Forever hunter release) - a melee swing resets the ranged swing; the addon restarts the ranged bar quietly on that reset (CHANGELOG [Unreleased]).** History: confirmed on the beta (2026-10-14), deferred until launch. The forever-hunter wiki (Forever Beta Changes) and in-game play agree: melee attacks reset the ranged swing timer. It may be a beta bug (intent unclear), so it is not modeled until live behavior settles it. Until then the ranged expiry is wrong after every melee swing on a hunter in melee: on Forever the ranged swing anchors only on `PLAYER_SWING` type 2 (584-641). If it survives launch, the fix belongs in the library (restart ranged on a main-hand anchor while ranged is active), unless the engine fires a type 2 anchor at the reset. |
 | Enemy swing inference | Deferred (section 2). Natural home is the library's existing target unit, with `UNIT_COMBAT` already registered (today it drops everything but the player, 648-653). Gate (library open item 10) resolved 2026-10-04 - PLAYER_SWING confirmed player-only; LaryIsland is the reference for the mitigations. |
 | Auto Shot windup / cast window (ASF, LST, WST) | Needs the library to expose its internal `autoShotCastTime` (computed at 233 and 1011, not in the public API) before any addon display. Matches the 10.3 white-window row. |
 | Other dynamic-haste sources | Already tracked by the library (HASTE_APPLICATION_FINDINGS open item 1): only Slice and Dice rank 1 rescales mid-swing on Forever (1151-1153); the `UNIT_ATTACK_SPEED` rescale is disabled there (676-710). |
@@ -599,6 +603,7 @@ Probes for the next in-game session:
    Resolved (section 10.5).
 2. ~~Melee swing restarts the ranged reload (library).~~ Confirmed on the
    beta (2026-10-14); deferred until launch shows whether it is a beta bug.
+   Resolved 2026-12-16: modeled in the library from v2.3.1.
 3. ~~Library open item 10, the `PLAYER_SWING` player-only isolation test~~ -
    resolved (2026-10-04 session): no PLAYER_SWING while standing still under melee - player-only confirmed; enemy-swing inference is unblocked (still deferred on scope).
 4. Slice and Dice rank 2 (6774) haste factor (library, already listed).
@@ -642,6 +647,11 @@ Probes for the next in-game session:
    and the SPEC 7 item 4 checks.
 
 ## 11. Roadmap and sequencing (decided 2026-09-28)
+
+Status 2026-12-16: M1-M4 done (betas 1-7 shipped on CurseForge/Wago beta
+channels); the game is live since 2026-11-04 and the library pin is the
+stable v2.3.1 tag. M5 remains: a live-client pass of section 7, then the
+1.0.0 tag.
 
 Two tracks, one dependency: the addon embeds the library, so the library's
 stability gates the addon's GA — but not its development.

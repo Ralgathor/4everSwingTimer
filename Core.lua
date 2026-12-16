@@ -303,8 +303,8 @@ end
 -- Slash commands: /4everswingtimer (alias /everswing)
 -- ---------------------------------------------------------------------------
 
--- Verbatim event trace (/4everswingtimer trace). The beta client has no
--- /chatlog and screenshot transcription has documented digit noise; this
+-- Verbatim event trace (/4everswingtimer trace). The Forever client had no
+-- /chatlog on the beta and screenshot transcription has documented digit noise; this
 -- records raw engine events (PLAYER_SWING, UNIT_COMBAT, the player's
 -- spellcasts) and the library's applied timer updates into the SavedVariables
 -- table FourEverSwingTimerTrace, written by the client at logout or /reload

@@ -86,7 +86,7 @@ there is nothing to show — the addon is player-only on purpose.
 
 ## Requirements
 
-- WoW: Forever (the Forever beta client, interface 16000+).
+- WoW: Forever (live since November 4, 2026; interface 16000+).
 
 ## Development
 
