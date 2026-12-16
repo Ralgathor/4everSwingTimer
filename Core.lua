@@ -9,13 +9,15 @@
 local ADDON_NAME = "4everSwingTimer"
 local LIB_MAJOR = "LibClassicSwingTimerAPI"
 -- The Forever swing path shipped with the library's 2.2.0 beta line; the
--- embedded pin is the v2.3.1 release (LibStub MINOR 40: the 2.3.0 event
--- reason argument and single-frame dispatch, plus the Forever hunter fixes
+-- embedded pin is the v2.3.2 release (LibStub MINOR 41: the 2.3.0 event
+-- reason argument and single-frame dispatch, the 2.3.1 Forever hunter fixes
 -- - melee swings reset the ranged swing, the failed Auto Shot guard, no
--- false Aimed Shot clip, the Rapid Fire Auto Shot-window rescale and fade).
+-- false Aimed Shot clip, the Rapid Fire Auto Shot-window rescale and fade -
+-- and the 2.3.2 Feign Death resets: ranged on cast, and the stand-up reset
+-- after a feign longer than 10 s).
 -- The addon's feedback relies on 2.3.1's events (the melee-weave ranged
 -- reset and the Rapid Fire fade "haste" UPDATE are told apart in Bars.lua).
-local REQUIRED_LIB_MINOR = 40
+local REQUIRED_LIB_MINOR = 41
 
 FourEverSwingTimer = {}
 local Addon = FourEverSwingTimer
@@ -257,7 +259,7 @@ function Addon:OnEnable()
 		self:Print("LibClassicSwingTimerAPI is missing. Bars are disabled; the library ships embedded, so a reinstall should fix this.")
 		return
 	elseif minor < REQUIRED_LIB_MINOR then
-		self:Print("LibClassicSwingTimerAPI is too old (needs the 2.3.1 build). Bars are disabled until the library updates.")
+		self:Print("LibClassicSwingTimerAPI is too old (needs the 2.3.2 build). Bars are disabled until the library updates.")
 		return
 	end
 	self.lib = lib

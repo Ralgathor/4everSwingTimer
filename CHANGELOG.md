@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Feign Death now restarts the swing bars: LibClassicSwingTimerAPI is
+  pinned to v2.3.2 (LibStub MINOR 41). Casting Feign Death restarts the
+  ranged bar along with the melee bars, and standing up after a feign
+  longer than 10 seconds restarts them again (the library stopped waiting
+  for the stand-up after 10 seconds). Not yet tested in game.
+
 ## [1.0.0] - 2026-12-16
 
 First stable release, for the live WoW: Forever client (launched
