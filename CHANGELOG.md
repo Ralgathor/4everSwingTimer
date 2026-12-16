@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-16
+
+First stable release, for the live WoW: Forever client (launched
+2026-11-04).
+
 ### Changed
 
 - LibClassicSwingTimerAPI is now pinned to v2.3.1 (LibStub MINOR 40), its
