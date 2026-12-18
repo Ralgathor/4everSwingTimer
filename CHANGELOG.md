@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-18
+
 ### Changed
 
 - LibClassicSwingTimerAPI is now pinned to v2.3.3 (LibStub MINOR 42), and
