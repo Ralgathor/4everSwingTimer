@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- LibClassicSwingTimerAPI is now pinned to v2.3.3 (LibStub MINOR 42), and
+  the addon requires that build. Hunters: the ranged bar now follows haste
+  changes during a shot, such as a Deadly Aspects proc or Rapid Fire, so it
+  no longer ends about 0.1 s after the shot lands (needs Aimed Shot or
+  Sniper Shot in the spellbook). Swapping a melee weapon in combat restarts
+  the swing at the new weapon's speed, and an empty main hand counts as
+  unarmed. After Feign Death, the bars now restart when the hunter stands
+  up instead of right after the cast (not yet tested in game).
+
 ## [1.0.1] - 2026-12-16
 
 ### Fixed
