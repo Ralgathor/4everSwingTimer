@@ -61,7 +61,7 @@ end
 -- A string dropdown on Addon.db[variable], applied live through onSet.
 local function StringDropdown(variable, name, entries, tooltip, onSet)
 	local setting = Settings.RegisterProxySetting(category, VAR_PREFIX .. variable, Settings.VarType.String, name,
-		Addon.db[variable],
+		Addon.DEFAULTS[variable],
 		function()
 			return Addon.db[variable]
 		end,
@@ -113,7 +113,7 @@ function Options:Init()
 
 	Header("Text", "The readouts on each bar.")
 	Settings.CreateCheckbox(category,
-		ProxyBoolean(VAR_PREFIX .. "showTime", "Show remaining time", db.showTime,
+		ProxyBoolean(VAR_PREFIX .. "showTime", "Show remaining time", Addon.DEFAULTS.showTime,
 			function() return db.showTime end,
 			function(value)
 				db.showTime = value
@@ -122,7 +122,7 @@ function Options:Init()
 		"Remaining swing time with one decimal.")
 
 	Settings.CreateCheckbox(category,
-		ProxyBoolean(VAR_PREFIX .. "showSpeed", "Show weapon speed", db.showSpeed,
+		ProxyBoolean(VAR_PREFIX .. "showSpeed", "Show weapon speed", Addon.DEFAULTS.showSpeed,
 			function() return db.showSpeed end,
 			function(value)
 				db.showSpeed = value
@@ -131,7 +131,7 @@ function Options:Init()
 		"Show the weapon swing speed next to the time.")
 
 	Settings.CreateCheckbox(category,
-		ProxyBoolean(VAR_PREFIX .. "showLabel", "Show hand label", db.showLabel,
+		ProxyBoolean(VAR_PREFIX .. "showLabel", "Show hand label", Addon.DEFAULTS.showLabel,
 			function() return db.showLabel end,
 			function(value)
 				db.showLabel = value
@@ -140,7 +140,7 @@ function Options:Init()
 		"Main Hand / Off Hand / Ranged label on the left of each bar.")
 
 	Settings.CreateCheckbox(category,
-		ProxyBoolean(VAR_PREFIX .. "showDelta", "Show main/off-hand delta", db.showDelta,
+		ProxyBoolean(VAR_PREFIX .. "showDelta", "Show main/off-hand delta", Addon.DEFAULTS.showDelta,
 			function() return db.showDelta end,
 			function(value)
 				db.showDelta = value

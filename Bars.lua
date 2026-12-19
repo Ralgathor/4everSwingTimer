@@ -801,16 +801,18 @@ end
 -- distance below as the final fallback. Paladin's Hammer of Justice reads
 -- a 10 yd band, slightly beyond melee reach - the state lifts a touch
 -- early rather than late. Shared with the range probe command.
+-- Only targeted spells belong here: a self-centred spell (Arcane
+-- Explosion, Holy Nova) never reads in range on a target, so mages,
+-- priests and warlocks use the duel-distance fallback like the hunter.
 Addon.RANGE_MELEE_SPELLS = {
 	warrior = "Heroic Strike",
 	paladin = "Hammer of Justice",
 	rogue = "Kick",
 	druid = "Maul",
 	shaman = "Earth Shock",
-	mage = "Arcane Explosion",
-	warlock = "Shadowflame",
-	priest = "Holy Nova",
 }
+-- Maul only answers in bear form (form ids 5 bear, 8 dire bear).
+local BEAR_FORMS = { [5] = true, [8] = true }
 local RANGE_POLL = 0.20
 -- The presentation: the fill takes the DELAY amber tint, the white state
 -- word reads after the hand name, and entering a state plays the
@@ -842,6 +844,26 @@ local function SpellInRange(spell)
 	end
 	local ok, value = pcall(C_Spell.IsSpellInRange, spell, "target")
 	return ok and value == true or false
+end
+
+-- Whether the class melee probe can answer at all right now: a spell the
+-- player has not learned yet (Kick before its level, Maul before bear
+-- form) or Maul outside bear form reads out of range forever, so those
+-- fall through to the duel distance instead.
+local function MeleeProbeUsable(spell)
+	if not spell then
+		return false
+	end
+	if C_Spell and C_Spell.GetSpellInfo then
+		local ok, info = pcall(C_Spell.GetSpellInfo, spell)
+		if not ok or info == nil then
+			return false
+		end
+	end
+	if spell == Addon.RANGE_MELEE_SPELLS.druid and GetShapeshiftFormID then
+		return BEAR_FORMS[GetShapeshiftFormID() or 0] == true
+	end
+	return true
 end
 
 local function ItemInRange(itemID)
@@ -960,8 +982,8 @@ function Bars:UpdateRangeFeedback()
 		nativeRanged = C_SwingTimer.IsTargetWithinSwingRange(2)
 	end
 	local meleeInRange = nativeMelee
-	if meleeInRange == nil then
-		meleeInRange = self.meleeSpell and SpellInRange(self.meleeSpell)
+	if meleeInRange == nil and MeleeProbeUsable(self.meleeSpell) then
+		meleeInRange = SpellInRange(self.meleeSpell)
 	end
 	if meleeInRange == nil then
 		-- Duel distance (~9.9 yd), the final melee fallback: the hunter has
@@ -1023,6 +1045,9 @@ function Bars:SetRangeFeedback(hand, enabled)
 end
 
 function Bars:ApplySkin()
+	if not self.bars then
+		return -- bars disabled (library missing or too old)
+	end
 	local db = Addon.db
 	for i = 1, #HAND_ORDER do
 		local hand = HAND_ORDER[i]
@@ -1076,6 +1101,9 @@ local function BarFontHeight(hand)
 end
 
 function Bars:ApplyText()
+	if not self.bars then
+		return -- bars disabled (library missing or too old)
+	end
 	local db = Addon.db
 	for i = 1, #HAND_ORDER do
 		local hand = HAND_ORDER[i]
@@ -1087,7 +1115,8 @@ function Bars:ApplyText()
 		bar.rangeText:SetFont(BASE_FONT, fontHeight, "")
 		bar.label:SetShown(db.showLabel)
 		bar.time:SetShown(db.showTime or db.showSpeed)
-		bar.delta:SetShown(db.showDelta and hand == "offhand")
+		-- A range word holds the delta's slot (see ApplyRangeState).
+		bar.delta:SetShown(db.showDelta and hand == "offhand" and not bar.rangeState)
 		if not bar.active then
 			self:SetParkedText(bar)
 		end
@@ -1115,9 +1144,10 @@ function Bars:HasWeapon(hand)
 	if not itemID then
 		return false
 	end
-	if hand == "offhand" then
-		-- Shields and holds sit in the off-hand slot but never swing; only a
-		-- real weapon there drives an off-hand swing timer.
+	if hand ~= "mainhand" then
+		-- Shields and holds sit in the off-hand slot, librams, idols and
+		-- totems in the ranged slot, and none of them swing; only a real
+		-- weapon there drives an off-hand or ranged swing timer.
 		local _, _, _, _, _, itemClass, _, _, _, _, _, classID = GetItemInfo(itemID)
 		if itemClass == nil and classID == nil then
 			return true -- item data not cached; do not hide the bar on missing data
@@ -1609,6 +1639,26 @@ function Bars:ArmTestStop(hand, duration)
 	end)
 end
 
+-- A live swing took over a hand mid-preview: drop that hand's test stop,
+-- or its timer would later stop the real swing and play the cut-swing
+-- treatment on it. Ends the testing state when no fake swing is left.
+function Bars:CancelTestStop(hand)
+	local timers = self.testTimers
+	if not (timers and timers[hand]) then
+		return
+	end
+	timers[hand]:Cancel()
+	timers[hand] = nil
+	for i = 1, #HAND_ORDER do
+		if timers[HAND_ORDER[i]] then
+			return
+		end
+	end
+	self.testTimers = nil
+	self.testing = false
+	Addon.EditMode:SetPreviewing(false)
+end
+
 -- One hand's fake swing landed: stop it. The testing state holds until the
 -- last fake swing is down - a scoped preview's other hands may still be
 -- mid-flight.
@@ -1933,6 +1983,7 @@ function Bars:Enable(lib)
 			-- a = speed, b = expirationTime, c = hand, d = reason (the
 			-- library's start/update cause, MINOR 38+; nil on builds before
 			-- 2.3.0-beta1, where SwingStart's heuristics classify)
+			Bars:CancelTestStop(c)
 			Bars:SwingStart(c, a, b, event == "UNIT_SWING_TIMER_UPDATE", d)
 		elseif event == "UNIT_SWING_TIMER_STOP" then
 			Bars:SwingStop(a)

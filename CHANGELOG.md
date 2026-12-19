@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Typing `/4everswingtimer` or `/everswing` on its own opens the settings
+  again instead of raising a Lua error.
+- Range feedback: mages, priests and warlocks no longer see their melee bars
+  stuck on "Too far". Their probe spells (Arcane Explosion, Holy Nova,
+  Shadowflame) can't answer for a target, so these classes now use the duel
+  distance, like hunters. Rogues before Kick and druids outside bear form
+  (Maul) fall back the same way.
+- Paladins, druids and shamans no longer get an empty ranged bar from a
+  libram, idol or totem: the ranged slot only counts real weapons now.
+- Auto-attacking right after a test preview no longer cuts off the real
+  swing with the interrupt effect when the preview's timer runs out.
+- The Settings panel's Defaults button now restores the addon's defaults
+  instead of the values you had at login.
+- Changing a style or text option in Settings no longer raises an error
+  when the bars are disabled (library missing or too old).
+- The off-hand delta no longer draws over the "Too far" / "Too close" word
+  after a style or text change.
+- Old saved settings with a missing hand entry no longer raise an error
+  at login.
+- Renaming an Edit Mode layout keeps the bar positions saved for it,
+  instead of moving the bars back to the default stack.
+
 ## [1.0.2] - 2026-12-18
 
 ### Changed

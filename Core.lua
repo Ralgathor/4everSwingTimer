@@ -199,11 +199,15 @@ frame:SetScript("OnEvent", function(_, event, arg1)
 			end
 			-- Feedback is per hand now (Edit Mode panel): the old global queued
 			-- highlight goes to the main hand, the old range feedback to every hand.
+			-- A DB can carry hands without every hand's table (ApplyDefaults has
+			-- not run yet), so create the table before writing into it.
 			if saved.highlightQueued ~= nil then
+				saved.hands.mainhand = saved.hands.mainhand or {}
 				saved.hands.mainhand.highlightQueued = saved.highlightQueued
 			end
 			if saved.rangeFeedback ~= nil then
 				for _, hand in ipairs(Addon.HAND_ORDER) do
+					saved.hands[hand] = saved.hands[hand] or {}
 					saved.hands[hand].rangeFeedback = saved.rangeFeedback
 				end
 			end
@@ -523,6 +527,8 @@ SLASH_4EVERSWINGTIMER2 = "/everswing"
 
 SlashCmdList["4EVERSWINGTIMER"] = function(msg)
 	local command, arg = strtrim(msg or ""):lower():match("^(%S+)%s*(.-)$")
+	-- An empty message matches nothing: the bare command opens the settings.
+	command, arg = command or "", arg or ""
 	if command == "" or command == "config" or command == "options" then
 		Addon.Options:Open()
 	elseif command == "lock" or command == "unlock" then

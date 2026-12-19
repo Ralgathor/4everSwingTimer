@@ -223,6 +223,10 @@ end
 -- active one (a sanity check on its shape), entries of user layouts (types 1
 -- and 2) that are no longer in it are dropped; presets, "default" and
 -- anything unreadable are left alone. Read-only on Blizzard's side.
+-- Positions are keyed by layout name, so a rename first carries the old
+-- name's entry over: when exactly one name left the list and exactly one
+-- joined it since the last update, that is a rename, not a delete.
+local lastPresent
 local function PruneLayouts()
 	local manager = EditModeManagerFrame
 	local layouts = manager and manager.layoutInfo and manager.layoutInfo.layouts
@@ -235,11 +239,29 @@ local function PruneLayouts()
 			present[layout.layoutType .. ":" .. layout.layoutName] = true
 		end
 	end
+	local positions = Positions()
+	if lastPresent then
+		local gone, added
+		local goneCount, addedCount = 0, 0
+		for key in pairs(lastPresent) do
+			if not present[key] then
+				gone, goneCount = key, goneCount + 1
+			end
+		end
+		for key in pairs(present) do
+			if not lastPresent[key] then
+				added, addedCount = key, addedCount + 1
+			end
+		end
+		if goneCount == 1 and addedCount == 1 and positions[gone] and positions[added] == nil then
+			positions[added], positions[gone] = positions[gone], nil
+		end
+	end
+	lastPresent = present
 	local active = LayoutKey()
 	if not active:find("^[12]:") or not present[active] then
 		return
 	end
-	local positions = Positions()
 	for key in pairs(positions) do
 		if key:find("^[12]:") and not present[key] then
 			positions[key] = nil
