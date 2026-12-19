@@ -801,15 +801,16 @@ end
 -- distance below as the final fallback. Paladin's Hammer of Justice reads
 -- a 10 yd band, slightly beyond melee reach - the state lifts a touch
 -- early rather than late. Shared with the range probe command.
--- Only targeted spells belong here: a self-centred spell (Arcane
--- Explosion, Holy Nova) never reads in range on a target, so mages,
--- priests and warlocks use the duel-distance fallback like the hunter.
+-- Only targeted spells with a melee-sized band belong here: a
+-- self-centred spell (Arcane Explosion, Holy Nova) never reads in range on
+-- a target, and Earth Shock's 20 yd band would hide "Too far" up to 20 yd,
+-- so mages, priests, warlocks and shamans use the duel-distance fallback
+-- like the hunter.
 Addon.RANGE_MELEE_SPELLS = {
 	warrior = "Heroic Strike",
 	paladin = "Hammer of Justice",
 	rogue = "Kick",
 	druid = "Maul",
-	shaman = "Earth Shock",
 }
 -- Maul only answers in bear form (form ids 5 bear, 8 dire bear).
 local BEAR_FORMS = { [5] = true, [8] = true }
@@ -826,11 +827,13 @@ local RANGE_RANGED_ITEM = 7734 -- 30 yd band item, the no-spell last resort
 -- run showed the band item reads in-range inside the dead zone (band items
 -- have no min range) and masks it entirely when the native query is nil
 -- there. Hunters always have Auto Shot; the wand classes have Shoot.
+-- Spell IDs, not names: an English name resolves nothing on a localized
+-- client and would read out of range forever.
 local RANGE_RANGED_SPELLS = {
-	HUNTER = "Auto Shot",
-	PRIEST = "Shoot",
-	MAGE = "Shoot",
-	WARLOCK = "Shoot",
+	HUNTER = 75, -- Auto Shot
+	PRIEST = 5019, -- Shoot (wand)
+	MAGE = 5019,
+	WARLOCK = 5019,
 }
 
 -- Every range API on this client answers nil when out of range or when the
@@ -846,11 +849,13 @@ local function SpellInRange(spell)
 	return ok and value == true or false
 end
 
--- Whether the class melee probe can answer at all right now: a spell the
+-- Whether a class probe spell can answer at all right now: a spell the
 -- player has not learned yet (Kick before its level, Maul before bear
--- form) or Maul outside bear form reads out of range forever, so those
--- fall through to the duel distance instead.
-local function MeleeProbeUsable(spell)
+-- form), a name the client does not resolve (a localized client) or Maul
+-- outside bear form reads out of range forever, so those fall through to
+-- the next fallback instead (duel distance for melee, the band item for
+-- ranged).
+local function SpellProbeUsable(spell)
 	if not spell then
 		return false
 	end
@@ -982,7 +987,7 @@ function Bars:UpdateRangeFeedback()
 		nativeRanged = C_SwingTimer.IsTargetWithinSwingRange(2)
 	end
 	local meleeInRange = nativeMelee
-	if meleeInRange == nil and MeleeProbeUsable(self.meleeSpell) then
+	if meleeInRange == nil and SpellProbeUsable(self.meleeSpell) then
 		meleeInRange = SpellInRange(self.meleeSpell)
 	end
 	if meleeInRange == nil then
@@ -992,13 +997,18 @@ function Bars:UpdateRangeFeedback()
 		-- a band slightly wider than melee reach - like the paladin's
 		-- Hammer of Justice. False passes through (out is out); dead
 		-- targets are gated above.
+		-- pcall: mainline-era clients restrict this function in combat; a
+		-- refusal reads as nil (no feedback), never as out of range.
 		if CheckInteractDistance then
-			meleeInRange = CheckInteractDistance("target", 2)
+			local ok, value = pcall(CheckInteractDistance, "target", 2)
+			if ok then
+				meleeInRange = value
+			end
 		end
 	end
 	local rangedInRange = nativeRanged
 	if rangedInRange == nil then
-		if self.rangedSpell then
+		if SpellProbeUsable(self.rangedSpell) then
 			-- The class's own ranged attack spell: it carries the dead
 			-- zone, reading false inside the min range where every band
 			-- item reads in-range.
@@ -1603,7 +1613,11 @@ function Bars:StartTestSwing(hands)
 	local swingHands = hands or HAND_ORDER
 	for i = 1, #swingHands do
 		local hand = swingHands[i]
-		if self:HandEnabled(hand) then
+		local bar = self.bars[hand]
+		-- Test data never rewrites live state: a real swing in flight keeps
+		-- its hand (the preview's own fake swing may still be restarted).
+		local live = bar.active and not bar.testSwing and bar.expiration and bar.expiration > now
+		if self:HandEnabled(hand) and not live then
 			self:SwingStart(hand, TEST_SPEED, now + TEST_SPEED)
 			self.bars[hand].testSwing = true
 			self:ArmTestStop(hand, TEST_SPEED)

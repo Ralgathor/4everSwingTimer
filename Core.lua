@@ -261,7 +261,12 @@ end)
 
 function Addon:OnEnable()
 	self.inCombat = UnitAffectingCombat("player")
-	local lib, minor = LibStub:GetLibrary(LIB_MAJOR, true)
+	-- LibStub ships in the same Libs/ folder as the library: guard it too, so
+	-- a package without Libs/ gets the message below, not a Lua error.
+	local lib, minor
+	if LibStub then
+		lib, minor = LibStub:GetLibrary(LIB_MAJOR, true)
+	end
 	if not lib then
 		self:Print("LibClassicSwingTimerAPI is missing. Bars are disabled; the library ships embedded, so a reinstall should fix this.")
 		return

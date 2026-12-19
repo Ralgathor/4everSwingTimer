@@ -263,7 +263,10 @@ local function PruneLayouts()
 		return
 	end
 	for key in pairs(positions) do
-		if key:find("^[12]:") and not present[key] then
+		-- Account layouts (type 1) only: the list holds just this
+		-- character's own layouts (type 2), while the saved positions are
+		-- account-wide - pruning type 2 would wipe every alt's placements.
+		if key:find("^1:") and not present[key] then
 			positions[key] = nil
 		end
 	end
@@ -560,9 +563,28 @@ function EditMode:SetPreviewing(on)
 	end
 end
 
+-- The hand whose bar is being dragged, so leaving Edit Mode mid-drag can
+-- end the drag (a hidden handle gets no OnDragStop).
+local dragging
+
+local function FinishDrag(hand)
+	if dragging ~= hand then
+		return
+	end
+	dragging = nil
+	local bar = bars[hand]
+	bar:StopMovingOrSizing()
+	StopPreview()
+	-- On drop: snap, then store.
+	Store(hand, Snap(bar))
+end
+
 local function SetActive(active)
 	Addon.editMode = active
 	if not active then
+		if dragging then
+			FinishDrag(dragging)
+		end
 		Select(nil)
 		StopPreview()
 	end
@@ -605,14 +627,12 @@ local function BuildHandle(hand)
 	end)
 	handle:SetScript("OnDragStart", function()
 		Select(hand)
+		dragging = hand
 		bar:StartMoving()
 		StartPreview(bar)
 	end)
 	handle:SetScript("OnDragStop", function()
-		bar:StopMovingOrSizing()
-		StopPreview()
-		-- On drop: snap, then store.
-		Store(hand, Snap(bar))
+		FinishDrag(hand)
 	end)
 	ShowKit(handle, KITS.highlight)
 	handle:Hide()

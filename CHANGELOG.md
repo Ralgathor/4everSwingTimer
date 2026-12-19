@@ -30,6 +30,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at login.
 - Renaming an Edit Mode layout keeps the bar positions saved for it,
   instead of moving the bars back to the default stack.
+- Logging in on an alt no longer deletes the bar positions saved for
+  another character's character-specific Edit Mode layouts.
+- The plain swing test (`/everswing test` or the Swing button) no longer
+  overwrites a real swing in combat; hands with a live swing are skipped.
+- With the embedded libraries missing, login prints the "library is
+  missing" message instead of raising a Lua error.
+- Shamans use the duel distance for melee range feedback: Earth Shock's
+  20 yd band hid "Too far" up to 20 yards.
+- The duel-distance range check is guarded, so a client that restricts it
+  in combat shows no feedback instead of erroring.
+- Leaving Edit Mode while dragging a bar ends the drag and saves the
+  position, instead of leaving the bar stuck to the cursor.
+- The ranged range probe uses spell IDs, so "Auto Shot" and "Shoot" work
+  on non-English clients.
 
 ## [1.0.2] - 2026-12-18
 
