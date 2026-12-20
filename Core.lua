@@ -326,11 +326,7 @@ end
 -- the session). One line per event in dispatch order: "EVENT GetTime ...".
 -- Same-frame events share a GetTime stamp, and their file order is the
 -- engine's dispatch order.
-local function TraceRecord(prefix, ...)
-	local t = FourEverSwingTimerTrace
-	if not t or not t.recording then
-		return
-	end
+local function AppendTrace(t, prefix, ...)
 	local n = (t.n or 0) + 1
 	t.n = n
 	local parts = { prefix, string.format("%.3f", GetTime()) }
@@ -338,6 +334,14 @@ local function TraceRecord(prefix, ...)
 		parts[#parts + 1] = tostring((select(i, ...)))
 	end
 	t[n] = table.concat(parts, " ")
+end
+
+local function TraceRecord(prefix, ...)
+	local t = FourEverSwingTimerTrace
+	if not t or not t.recording then
+		return
+	end
+	AppendTrace(t, prefix, ...)
 end
 
 function Addon:ToggleTrace()
@@ -421,13 +425,7 @@ local function ProbeRecord(...)
 	if not t then
 		return
 	end
-	local n = (t.n or 0) + 1
-	t.n = n
-	local parts = { "RANGEPROBE", string.format("%.3f", GetTime()) }
-	for i = 1, select("#", ...) do
-		parts[#parts + 1] = tostring((select(i, ...)))
-	end
-	t[n] = table.concat(parts, " ")
+	AppendTrace(t, "RANGEPROBE", ...)
 end
 
 function Addon:RangeProbeSample()

@@ -883,6 +883,15 @@ end
 -- range states' entry catch: a decaying ~0.7 s sway (modeled on the
 -- client's InterruptShakeAnim), gated on the ShakeStrengthUI CVar - an
 -- absent CVar defaults to enabled, like the client's own shake.
+-- Flash a glow halo unless it is already fading: an effect landing mid-fade
+-- lets the halo finish instead of popping back to full alpha.
+local function PlayGlow(glow, fade)
+	if glow and fade and not fade:IsPlaying() then
+		glow:Show()
+		fade:Play()
+	end
+end
+
 local function PlayShake(bar)
 	if not bar.shake then
 		return
@@ -934,6 +943,17 @@ function Bars:ApplyRangeState(bar, state)
 	end
 end
 
+-- Whether any hand has range feedback on.
+local function AnyRangeFeedback()
+	local hands = Addon.db.hands
+	for i = 1, #HAND_ORDER do
+		if hands[HAND_ORDER[i]].rangeFeedback then
+			return true
+		end
+	end
+	return false
+end
+
 -- Arm the native range checks for both hands: the native query only
 -- answers once EnableRangeCheck has been called (the probe armed it the
 -- same way before the hunter's queries went live). Harmless on characters
@@ -953,14 +973,7 @@ end
 -- neutral rather than stuck dimmed.
 function Bars:UpdateRangeFeedback()
 	local db = Addon.db
-	local wanted = false
-	for i = 1, #HAND_ORDER do
-		if db.hands[HAND_ORDER[i]].rangeFeedback then
-			wanted = true
-			break
-		end
-	end
-	if not wanted
+	if not AnyRangeFeedback()
 		or Addon.editMode
 		or not UnitExists("target")
 		or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("target"))
@@ -1258,14 +1271,16 @@ function Bars:OnUpdate()
 					bar.status:SetValue(1 - remaining / bar.speed)
 				end
 				self:UpdateTickPosition(bar)
+				-- SetFormattedText formats on the C side: no Lua string per
+				-- frame for each active bar.
 				if showTime then
 					if showSpeed then
-						bar.time:SetText(format("%.1f / %.2f", remaining, bar.speed))
+						bar.time:SetFormattedText("%.1f / %.2f", remaining, bar.speed)
 					else
-						bar.time:SetText(format("%.1f", remaining))
+						bar.time:SetFormattedText("%.1f", remaining)
 					end
 				elseif showSpeed then
-					bar.time:SetText(format("%.2f", bar.speed))
+					bar.time:SetFormattedText("%.2f", bar.speed)
 				end
 			end
 		end
@@ -1513,10 +1528,7 @@ function Bars:HasteFeedback(bar)
 	bar.pip:SetVertexColor(HASTE_TINT[1], HASTE_TINT[2], HASTE_TINT[3])
 	-- The burst fires forward: with the fill's direction of travel.
 	FireBurst(bar, HASTE_GLOW, ForwardIsLeft())
-	if bar.hasteGlow and bar.hasteGlowFade and not bar.hasteGlowFade:IsPlaying() then
-		bar.hasteGlow:Show()
-		bar.hasteGlowFade:Play()
-	end
+	PlayGlow(bar.hasteGlow, bar.hasteGlowFade)
 end
 
 -- The movement-delay treatment, the haste burst inverted: the amber fill
@@ -1543,10 +1555,7 @@ function Bars:DelayFeedback(bar)
 	-- forward - while the streak still flies backward, against the fill's
 	-- direction of travel.
 	FireBurst(bar, DELAY_TINT, not ForwardIsLeft(), true)
-	if bar.delayGlow and bar.delayGlowFade and not bar.delayGlowFade:IsPlaying() then
-		bar.delayGlow:Show()
-		bar.delayGlowFade:Play()
-	end
+	PlayGlow(bar.delayGlow, bar.delayGlowFade)
 end
 function Bars:InterruptFeedback(bar)
 	self:SetFillTint(bar, CLIP_TINT)
@@ -1554,12 +1563,7 @@ function Bars:InterruptFeedback(bar)
 	-- height-scaled like the normal tick via its own aspect.
 	ApplyPipSize(bar, CASTBAR_PIP_RED_ATLAS)
 	-- The cast bar's interrupted outer glow: flash to full, fade over 1.0 s.
-	if bar.interruptGlow and bar.interruptGlowFade and not bar.interruptGlowFade:IsPlaying() then
-		-- Like the burst animations: a clip landing mid-fade lets the halo
-		-- finish instead of popping back to full alpha.
-		bar.interruptGlow:Show()
-		bar.interruptGlowFade:Play()
-	end
+	PlayGlow(bar.interruptGlow, bar.interruptGlowFade)
 	PlayShake(bar)
 end
 
@@ -1606,7 +1610,6 @@ end
 -- hand stopped by its own timer at the swing's landing. Starting a hand
 -- again mid-preview restarts its swing and re-arms its stop.
 function Bars:StartTestSwing(hands)
-	local db = Addon.db
 	local now = GetTime()
 	self.testing = true
 	local started = false
@@ -1619,7 +1622,7 @@ function Bars:StartTestSwing(hands)
 		local live = bar.active and not bar.testSwing and bar.expiration and bar.expiration > now
 		if self:HandEnabled(hand) and not live then
 			self:SwingStart(hand, TEST_SPEED, now + TEST_SPEED)
-			self.bars[hand].testSwing = true
+			bar.testSwing = true
 			self:ArmTestStop(hand, TEST_SPEED)
 			started = true
 		end
@@ -1663,6 +1666,15 @@ function Bars:CancelTestStop(hand)
 	end
 	timers[hand]:Cancel()
 	timers[hand] = nil
+	self:EndTestingIfIdle()
+end
+
+-- Ends the testing state once no hand has a pending test stop.
+function Bars:EndTestingIfIdle()
+	local timers = self.testTimers
+	if not timers then
+		return
+	end
 	for i = 1, #HAND_ORDER do
 		if timers[HAND_ORDER[i]] then
 			return
@@ -1677,20 +1689,7 @@ end
 -- last fake swing is down - a scoped preview's other hands may still be
 -- mid-flight.
 function Bars:FinishTestSwing(hand)
-	if self.testTimers then
-		local pending = false
-		for i = 1, #HAND_ORDER do
-			if self.testTimers[HAND_ORDER[i]] then
-				pending = true
-				break
-			end
-		end
-		if not pending then
-			self.testTimers = nil
-			self.testing = false
-			Addon.EditMode:SetPreviewing(false)
-		end
-	end
+	self:EndTestingIfIdle()
 	self:SwingStop(hand)
 end
 
@@ -1784,7 +1783,6 @@ function Bars:TestEffect(effect, hand)
 		Addon:Print("Unknown test effect: " .. tostring(effect))
 		return
 	end
-	local db = Addon.db
 	local scope = EffectScope(effect, hand)
 	if not scope then
 		if effect ~= "all" then
@@ -1861,7 +1859,6 @@ end
 -- not the test's own fake swings (a real combat swing, or a parked bar)
 -- get the plain treatment instead - test data never rewrites live state.
 function Bars:FireTestEffect(effect, hand)
-	local db = Addon.db
 	local now = GetTime()
 	local scope = EffectScope(effect, hand)
 	for i = 1, #scope do
@@ -2028,11 +2025,8 @@ function Bars:Enable(lib)
 	local _, class = UnitClass("player")
 	self.meleeSpell = Addon.RANGE_MELEE_SPELLS[strlower(class or "")]
 	self.rangedSpell = RANGE_RANGED_SPELLS[class]
-	for i = 1, #HAND_ORDER do
-		if Addon.db.hands[HAND_ORDER[i]].rangeFeedback then
-			ArmRangeChecks()
-			break
-		end
+	if AnyRangeFeedback() then
+		ArmRangeChecks()
 	end
 	self.rangeTicker = C_Timer.NewTicker(RANGE_POLL, function()
 		Bars:UpdateRangeFeedback()
