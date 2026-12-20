@@ -316,7 +316,13 @@ local function Rect(frame, anyhow)
 	if not (Plain(left) and Plain(bottom) and Plain(width) and Plain(height)) then
 		return nil
 	end
-	local scale = ScaleToParent(frame)
+	-- The scale gets the same guard as the rect: a Blizzard frame's effective
+	-- scale may come back secret (arithmetic on it errors) or fail to read.
+	local okS, frameScale = pcall(frame.GetEffectiveScale, frame)
+	if not okS or not Plain(frameScale) then
+		return nil
+	end
+	local scale = frameScale / UIParent:GetEffectiveScale()
 	return left * scale, bottom * scale, (left + width) * scale, (bottom + height) * scale
 end
 

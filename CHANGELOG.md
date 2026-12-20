@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   position, instead of leaving the bar stuck to the cursor.
 - The ranged range probe uses spell IDs, so "Auto Shot" and "Shoot" work
   on non-English clients.
+- Dragging a bar in Edit Mode skips any frame whose scale can't be read
+  as a plain number, instead of risking an error mid-drag.
 
 ## [1.0.2] - 2026-12-18
 
