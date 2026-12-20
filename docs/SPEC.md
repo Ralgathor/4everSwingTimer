@@ -176,7 +176,12 @@ Configuration follows Blizzard's own patterns, as 4everActionTimeline does
   settings panel for that hand. Each position is stored per hand and Edit Mode layout
   (`db.positions["<layoutType>:<layoutName>"][hand]`, UIParent top-center units, with
   a `default` entry for migrated forms; schema 3 — the older stack forms migrate at
-  init). Outside Edit Mode the bars are click-through.
+  init). A layout renamed in session carries its entry to the new name (one
+  name left the list and one joined it since the last update). Entries of
+  deleted account layouts (type 1) are pruned; character layouts (type 2)
+  never are, since the list holds only the current character's own layouts
+  and the DB is account-wide. Leaving Edit Mode mid-drag ends the drag and
+  stores the position. Outside Edit Mode the bars are click-through.
 - **The Edit Mode panel** (`EditModeDialog.lua`): the selected hand's own settings (`db.hands[hand]`) —
   position reset, scale, opacity, width, height, visibility, range feedback
   (every hand) and the queued-attack highlight (main hand only) —
@@ -186,10 +191,11 @@ Configuration follows Blizzard's own patterns, as 4everActionTimeline does
   button (opening Settings needs Edit Mode stepped aside — the taint
   path); a note points at `/4everswingtimer options`.
 - **Options** (`Options.lua`, `/4everswingtimer` with a `/everswing`
-  alias; `/wst`, `/st` and `/fst` are taken — section 10.2): per-hand bar
-  toggles, the feedback features and the text readouts, under section
-  headers.
-- Saved per-character. The saved-variable global must be a valid Lua identifier:
+  alias; `/wst`, `/st` and `/fst` are taken — section 10.2): the bar
+  style, flat colors and direction, and the text readouts, under section
+  headers. The panel's Defaults button restores `DEFAULTS`.
+- Saved account-wide (`## SavedVariables`, not per character). The
+  saved-variable global must be a valid Lua identifier:
   declare `## SavedVariables: ForeverSwingTimerDB` — the addon name (TOC) stays
   `4everSwingTimer`, but `4everSwingTimerDB` is not a valid Lua identifier, so the
   DB global is accessed via a name that is.
@@ -204,7 +210,9 @@ Configuration follows Blizzard's own patterns, as 4everActionTimeline does
   queued highlight rides a swinging main-hand bar and clears when the swing
   lands - the landing swing consumes the queue (the queued-state poll is
   held off while it runs). On a live swing the plain treatment fires
-  directly; test data never rewrites live state.
+  directly; test data never rewrites live state. The plain swing test
+  (`test`, the panel's Swing button) skips hands with a real swing in
+  flight, and a live START/UPDATE cancels that hand's pending test stop.
 
 ### 4.5 Coexistence with the native swing timer
 
@@ -282,7 +290,9 @@ launched 2026-11-04, before the 1.0.0 release):
     rows closing up on off-hand/ranged; Reset position resets that hand
     only. Reload keeps positions (per hand and Edit Mode layout) and
     settings; switching Edit Mode layouts moves each bar to that layout's
-    own position; deleting a layout drops its entry; `/4everswingtimer
+    own position; renaming a layout keeps its positions; deleting an
+    account layout drops its entry, and logging in on an alt keeps
+    another character's layout positions; `/4everswingtimer
     reset` restores the default stack, `reset settings` the defaults, and
     `reset all` both. Bar style, flat colors and direction (addon options)
     apply to every hand. Migration: load a schema 1 and a schema 2
@@ -453,7 +463,16 @@ Design borrowings for the addon:
   flipping live on the hunter) as the final generic fallback. Dead targets
   gate to neutral: the second probe run showed the native query and every
   range probe reading nil on a corpse while CheckInteractDistance reads
-  in-range. Presentation: while a state is active the fill takes the DELAY amber tint,
+  in-range. Melee probes (2026-12-20 review): Heroic Strike (warrior),
+  Hammer of Justice (paladin), Kick (rogue) and Maul (druid, bear form
+  only); a probe the player has not learned falls through. Mages, priests,
+  warlocks and shamans have no melee-band targeted spell (Arcane
+  Explosion and Holy Nova are self-centred, Earth Shock reads 20 yd), so
+  they go straight to the duel distance, called under pcall because
+  mainline-era clients restrict CheckInteractDistance in combat (a refusal
+  reads as no feedback). The ranged probes are spell IDs (Auto Shot 75,
+  Shoot 5019), so localized clients resolve them; English names resolved
+  nothing there. Presentation: while a state is active the fill takes the DELAY amber tint,
   applied
   through the base fill funnel so effect tints override the state and
   fade back into it; the state word ("Too far" / "Too close", WHITE with a
