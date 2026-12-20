@@ -801,16 +801,19 @@ end
 -- distance below as the final fallback. Paladin's Hammer of Justice reads
 -- a 10 yd band, slightly beyond melee reach - the state lifts a touch
 -- early rather than late. Shared with the range probe command.
+-- Only targeted spells with a melee-sized band belong here: a
+-- self-centred spell (Arcane Explosion, Holy Nova) never reads in range on
+-- a target, and Earth Shock's 20 yd band would hide "Too far" up to 20 yd,
+-- so mages, priests, warlocks and shamans use the duel-distance fallback
+-- like the hunter.
 Addon.RANGE_MELEE_SPELLS = {
 	warrior = "Heroic Strike",
 	paladin = "Hammer of Justice",
 	rogue = "Kick",
 	druid = "Maul",
-	shaman = "Earth Shock",
-	mage = "Arcane Explosion",
-	warlock = "Shadowflame",
-	priest = "Holy Nova",
 }
+-- Maul only answers in bear form (form ids 5 bear, 8 dire bear).
+local BEAR_FORMS = { [5] = true, [8] = true }
 local RANGE_POLL = 0.20
 -- The presentation: the fill takes the DELAY amber tint, the white state
 -- word reads after the hand name, and entering a state plays the
@@ -824,11 +827,13 @@ local RANGE_RANGED_ITEM = 7734 -- 30 yd band item, the no-spell last resort
 -- run showed the band item reads in-range inside the dead zone (band items
 -- have no min range) and masks it entirely when the native query is nil
 -- there. Hunters always have Auto Shot; the wand classes have Shoot.
+-- Spell IDs, not names: an English name resolves nothing on a localized
+-- client and would read out of range forever.
 local RANGE_RANGED_SPELLS = {
-	HUNTER = "Auto Shot",
-	PRIEST = "Shoot",
-	MAGE = "Shoot",
-	WARLOCK = "Shoot",
+	HUNTER = 75, -- Auto Shot
+	PRIEST = 5019, -- Shoot (wand)
+	MAGE = 5019,
+	WARLOCK = 5019,
 }
 
 -- Every range API on this client answers nil when out of range or when the
@@ -844,6 +849,28 @@ local function SpellInRange(spell)
 	return ok and value == true or false
 end
 
+-- Whether a class probe spell can answer at all right now: a spell the
+-- player has not learned yet (Kick before its level, Maul before bear
+-- form), a name the client does not resolve (a localized client) or Maul
+-- outside bear form reads out of range forever, so those fall through to
+-- the next fallback instead (duel distance for melee, the band item for
+-- ranged).
+local function SpellProbeUsable(spell)
+	if not spell then
+		return false
+	end
+	if C_Spell and C_Spell.GetSpellInfo then
+		local ok, info = pcall(C_Spell.GetSpellInfo, spell)
+		if not ok or info == nil then
+			return false
+		end
+	end
+	if spell == Addon.RANGE_MELEE_SPELLS.druid and GetShapeshiftFormID then
+		return BEAR_FORMS[GetShapeshiftFormID() or 0] == true
+	end
+	return true
+end
+
 local function ItemInRange(itemID)
 	if not (C_Item and C_Item.IsItemInRange) then
 		return false
@@ -856,6 +883,15 @@ end
 -- range states' entry catch: a decaying ~0.7 s sway (modeled on the
 -- client's InterruptShakeAnim), gated on the ShakeStrengthUI CVar - an
 -- absent CVar defaults to enabled, like the client's own shake.
+-- Flash a glow halo unless it is already fading: an effect landing mid-fade
+-- lets the halo finish instead of popping back to full alpha.
+local function PlayGlow(glow, fade)
+	if glow and fade and not fade:IsPlaying() then
+		glow:Show()
+		fade:Play()
+	end
+end
+
 local function PlayShake(bar)
 	if not bar.shake then
 		return
@@ -907,6 +943,17 @@ function Bars:ApplyRangeState(bar, state)
 	end
 end
 
+-- Whether any hand has range feedback on.
+local function AnyRangeFeedback()
+	local hands = Addon.db.hands
+	for i = 1, #HAND_ORDER do
+		if hands[HAND_ORDER[i]].rangeFeedback then
+			return true
+		end
+	end
+	return false
+end
+
 -- Arm the native range checks for both hands: the native query only
 -- answers once EnableRangeCheck has been called (the probe armed it the
 -- same way before the hunter's queries went live). Harmless on characters
@@ -926,14 +973,7 @@ end
 -- neutral rather than stuck dimmed.
 function Bars:UpdateRangeFeedback()
 	local db = Addon.db
-	local wanted = false
-	for i = 1, #HAND_ORDER do
-		if db.hands[HAND_ORDER[i]].rangeFeedback then
-			wanted = true
-			break
-		end
-	end
-	if not wanted
+	if not AnyRangeFeedback()
 		or Addon.editMode
 		or not UnitExists("target")
 		or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("target"))
@@ -960,8 +1000,8 @@ function Bars:UpdateRangeFeedback()
 		nativeRanged = C_SwingTimer.IsTargetWithinSwingRange(2)
 	end
 	local meleeInRange = nativeMelee
-	if meleeInRange == nil then
-		meleeInRange = self.meleeSpell and SpellInRange(self.meleeSpell)
+	if meleeInRange == nil and SpellProbeUsable(self.meleeSpell) then
+		meleeInRange = SpellInRange(self.meleeSpell)
 	end
 	if meleeInRange == nil then
 		-- Duel distance (~9.9 yd), the final melee fallback: the hunter has
@@ -970,13 +1010,18 @@ function Bars:UpdateRangeFeedback()
 		-- a band slightly wider than melee reach - like the paladin's
 		-- Hammer of Justice. False passes through (out is out); dead
 		-- targets are gated above.
+		-- pcall: mainline-era clients restrict this function in combat; a
+		-- refusal reads as nil (no feedback), never as out of range.
 		if CheckInteractDistance then
-			meleeInRange = CheckInteractDistance("target", 2)
+			local ok, value = pcall(CheckInteractDistance, "target", 2)
+			if ok then
+				meleeInRange = value
+			end
 		end
 	end
 	local rangedInRange = nativeRanged
 	if rangedInRange == nil then
-		if self.rangedSpell then
+		if SpellProbeUsable(self.rangedSpell) then
 			-- The class's own ranged attack spell: it carries the dead
 			-- zone, reading false inside the min range where every band
 			-- item reads in-range.
@@ -1023,6 +1068,9 @@ function Bars:SetRangeFeedback(hand, enabled)
 end
 
 function Bars:ApplySkin()
+	if not self.bars then
+		return -- bars disabled (library missing or too old)
+	end
 	local db = Addon.db
 	for i = 1, #HAND_ORDER do
 		local hand = HAND_ORDER[i]
@@ -1076,6 +1124,9 @@ local function BarFontHeight(hand)
 end
 
 function Bars:ApplyText()
+	if not self.bars then
+		return -- bars disabled (library missing or too old)
+	end
 	local db = Addon.db
 	for i = 1, #HAND_ORDER do
 		local hand = HAND_ORDER[i]
@@ -1087,7 +1138,8 @@ function Bars:ApplyText()
 		bar.rangeText:SetFont(BASE_FONT, fontHeight, "")
 		bar.label:SetShown(db.showLabel)
 		bar.time:SetShown(db.showTime or db.showSpeed)
-		bar.delta:SetShown(db.showDelta and hand == "offhand")
+		-- A range word holds the delta's slot (see ApplyRangeState).
+		bar.delta:SetShown(db.showDelta and hand == "offhand" and not bar.rangeState)
 		if not bar.active then
 			self:SetParkedText(bar)
 		end
@@ -1115,9 +1167,10 @@ function Bars:HasWeapon(hand)
 	if not itemID then
 		return false
 	end
-	if hand == "offhand" then
-		-- Shields and holds sit in the off-hand slot but never swing; only a
-		-- real weapon there drives an off-hand swing timer.
+	if hand ~= "mainhand" then
+		-- Shields and holds sit in the off-hand slot, librams, idols and
+		-- totems in the ranged slot, and none of them swing; only a real
+		-- weapon there drives an off-hand or ranged swing timer.
 		local _, _, _, _, _, itemClass, _, _, _, _, _, classID = GetItemInfo(itemID)
 		if itemClass == nil and classID == nil then
 			return true -- item data not cached; do not hide the bar on missing data
@@ -1218,14 +1271,16 @@ function Bars:OnUpdate()
 					bar.status:SetValue(1 - remaining / bar.speed)
 				end
 				self:UpdateTickPosition(bar)
+				-- SetFormattedText formats on the C side: no Lua string per
+				-- frame for each active bar.
 				if showTime then
 					if showSpeed then
-						bar.time:SetText(format("%.1f / %.2f", remaining, bar.speed))
+						bar.time:SetFormattedText("%.1f / %.2f", remaining, bar.speed)
 					else
-						bar.time:SetText(format("%.1f", remaining))
+						bar.time:SetFormattedText("%.1f", remaining)
 					end
 				elseif showSpeed then
-					bar.time:SetText(format("%.2f", bar.speed))
+					bar.time:SetFormattedText("%.2f", bar.speed)
 				end
 			end
 		end
@@ -1473,10 +1528,7 @@ function Bars:HasteFeedback(bar)
 	bar.pip:SetVertexColor(HASTE_TINT[1], HASTE_TINT[2], HASTE_TINT[3])
 	-- The burst fires forward: with the fill's direction of travel.
 	FireBurst(bar, HASTE_GLOW, ForwardIsLeft())
-	if bar.hasteGlow and bar.hasteGlowFade and not bar.hasteGlowFade:IsPlaying() then
-		bar.hasteGlow:Show()
-		bar.hasteGlowFade:Play()
-	end
+	PlayGlow(bar.hasteGlow, bar.hasteGlowFade)
 end
 
 -- The movement-delay treatment, the haste burst inverted: the amber fill
@@ -1503,10 +1555,7 @@ function Bars:DelayFeedback(bar)
 	-- forward - while the streak still flies backward, against the fill's
 	-- direction of travel.
 	FireBurst(bar, DELAY_TINT, not ForwardIsLeft(), true)
-	if bar.delayGlow and bar.delayGlowFade and not bar.delayGlowFade:IsPlaying() then
-		bar.delayGlow:Show()
-		bar.delayGlowFade:Play()
-	end
+	PlayGlow(bar.delayGlow, bar.delayGlowFade)
 end
 function Bars:InterruptFeedback(bar)
 	self:SetFillTint(bar, CLIP_TINT)
@@ -1514,12 +1563,7 @@ function Bars:InterruptFeedback(bar)
 	-- height-scaled like the normal tick via its own aspect.
 	ApplyPipSize(bar, CASTBAR_PIP_RED_ATLAS)
 	-- The cast bar's interrupted outer glow: flash to full, fade over 1.0 s.
-	if bar.interruptGlow and bar.interruptGlowFade and not bar.interruptGlowFade:IsPlaying() then
-		-- Like the burst animations: a clip landing mid-fade lets the halo
-		-- finish instead of popping back to full alpha.
-		bar.interruptGlow:Show()
-		bar.interruptGlowFade:Play()
-	end
+	PlayGlow(bar.interruptGlow, bar.interruptGlowFade)
 	PlayShake(bar)
 end
 
@@ -1566,16 +1610,19 @@ end
 -- hand stopped by its own timer at the swing's landing. Starting a hand
 -- again mid-preview restarts its swing and re-arms its stop.
 function Bars:StartTestSwing(hands)
-	local db = Addon.db
 	local now = GetTime()
 	self.testing = true
 	local started = false
 	local swingHands = hands or HAND_ORDER
 	for i = 1, #swingHands do
 		local hand = swingHands[i]
-		if self:HandEnabled(hand) then
+		local bar = self.bars[hand]
+		-- Test data never rewrites live state: a real swing in flight keeps
+		-- its hand (the preview's own fake swing may still be restarted).
+		local live = bar.active and not bar.testSwing and bar.expiration and bar.expiration > now
+		if self:HandEnabled(hand) and not live then
 			self:SwingStart(hand, TEST_SPEED, now + TEST_SPEED)
-			self.bars[hand].testSwing = true
+			bar.testSwing = true
 			self:ArmTestStop(hand, TEST_SPEED)
 			started = true
 		end
@@ -1609,24 +1656,40 @@ function Bars:ArmTestStop(hand, duration)
 	end)
 end
 
+-- A live swing took over a hand mid-preview: drop that hand's test stop,
+-- or its timer would later stop the real swing and play the cut-swing
+-- treatment on it. Ends the testing state when no fake swing is left.
+function Bars:CancelTestStop(hand)
+	local timers = self.testTimers
+	if not (timers and timers[hand]) then
+		return
+	end
+	timers[hand]:Cancel()
+	timers[hand] = nil
+	self:EndTestingIfIdle()
+end
+
+-- Ends the testing state once no hand has a pending test stop.
+function Bars:EndTestingIfIdle()
+	local timers = self.testTimers
+	if not timers then
+		return
+	end
+	for i = 1, #HAND_ORDER do
+		if timers[HAND_ORDER[i]] then
+			return
+		end
+	end
+	self.testTimers = nil
+	self.testing = false
+	Addon.EditMode:SetPreviewing(false)
+end
+
 -- One hand's fake swing landed: stop it. The testing state holds until the
 -- last fake swing is down - a scoped preview's other hands may still be
 -- mid-flight.
 function Bars:FinishTestSwing(hand)
-	if self.testTimers then
-		local pending = false
-		for i = 1, #HAND_ORDER do
-			if self.testTimers[HAND_ORDER[i]] then
-				pending = true
-				break
-			end
-		end
-		if not pending then
-			self.testTimers = nil
-			self.testing = false
-			Addon.EditMode:SetPreviewing(false)
-		end
-	end
+	self:EndTestingIfIdle()
 	self:SwingStop(hand)
 end
 
@@ -1720,7 +1783,6 @@ function Bars:TestEffect(effect, hand)
 		Addon:Print("Unknown test effect: " .. tostring(effect))
 		return
 	end
-	local db = Addon.db
 	local scope = EffectScope(effect, hand)
 	if not scope then
 		if effect ~= "all" then
@@ -1797,7 +1859,6 @@ end
 -- not the test's own fake swings (a real combat swing, or a parked bar)
 -- get the plain treatment instead - test data never rewrites live state.
 function Bars:FireTestEffect(effect, hand)
-	local db = Addon.db
 	local now = GetTime()
 	local scope = EffectScope(effect, hand)
 	for i = 1, #scope do
@@ -1933,6 +1994,7 @@ function Bars:Enable(lib)
 			-- a = speed, b = expirationTime, c = hand, d = reason (the
 			-- library's start/update cause, MINOR 38+; nil on builds before
 			-- 2.3.0-beta1, where SwingStart's heuristics classify)
+			Bars:CancelTestStop(c)
 			Bars:SwingStart(c, a, b, event == "UNIT_SWING_TIMER_UPDATE", d)
 		elseif event == "UNIT_SWING_TIMER_STOP" then
 			Bars:SwingStop(a)
@@ -1963,11 +2025,8 @@ function Bars:Enable(lib)
 	local _, class = UnitClass("player")
 	self.meleeSpell = Addon.RANGE_MELEE_SPELLS[strlower(class or "")]
 	self.rangedSpell = RANGE_RANGED_SPELLS[class]
-	for i = 1, #HAND_ORDER do
-		if Addon.db.hands[HAND_ORDER[i]].rangeFeedback then
-			ArmRangeChecks()
-			break
-		end
+	if AnyRangeFeedback() then
+		ArmRangeChecks()
 	end
 	self.rangeTicker = C_Timer.NewTicker(RANGE_POLL, function()
 		Bars:UpdateRangeFeedback()

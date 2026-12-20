@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Typing `/4everswingtimer` or `/everswing` on its own opens the settings
+  again instead of raising a Lua error.
+- Range feedback: mages, priests and warlocks no longer see their melee bars
+  stuck on "Too far". Their probe spells (Arcane Explosion, Holy Nova,
+  Shadowflame) can't answer for a target, so these classes now use the duel
+  distance, like hunters. Rogues before Kick and druids outside bear form
+  (Maul) fall back the same way.
+- Paladins, druids and shamans no longer get an empty ranged bar from a
+  libram, idol or totem: the ranged slot only counts real weapons now.
+- Auto-attacking right after a test preview no longer cuts off the real
+  swing with the interrupt effect when the preview's timer runs out.
+- The Settings panel's Defaults button now restores the addon's defaults
+  instead of the values you had at login.
+- Changing a style or text option in Settings no longer raises an error
+  when the bars are disabled (library missing or too old).
+- The off-hand delta no longer draws over the "Too far" / "Too close" word
+  after a style or text change.
+- Old saved settings with a missing hand entry no longer raise an error
+  at login.
+- Renaming an Edit Mode layout keeps the bar positions saved for it,
+  instead of moving the bars back to the default stack.
+- Logging in on an alt no longer deletes the bar positions saved for
+  another character's character-specific Edit Mode layouts.
+- The plain swing test (`/everswing test` or the Swing button) no longer
+  overwrites a real swing in combat; hands with a live swing are skipped.
+- With the embedded libraries missing, login prints the "library is
+  missing" message instead of raising a Lua error.
+- Shamans use the duel distance for melee range feedback: Earth Shock's
+  20 yd band hid "Too far" up to 20 yards.
+- The duel-distance range check is guarded, so a client that restricts it
+  in combat shows no feedback instead of erroring.
+- Leaving Edit Mode while dragging a bar ends the drag and saves the
+  position, instead of leaving the bar stuck to the cursor.
+- The ranged range probe uses spell IDs, so "Auto Shot" and "Shoot" work
+  on non-English clients.
+- Dragging a bar in Edit Mode skips any frame whose scale can't be read
+  as a plain number, instead of risking an error mid-drag.
+
 ## [1.0.2] - 2026-12-18
 
 ### Changed

@@ -223,6 +223,10 @@ end
 -- active one (a sanity check on its shape), entries of user layouts (types 1
 -- and 2) that are no longer in it are dropped; presets, "default" and
 -- anything unreadable are left alone. Read-only on Blizzard's side.
+-- Positions are keyed by layout name, so a rename first carries the old
+-- name's entry over: when exactly one name left the list and exactly one
+-- joined it since the last update, that is a rename, not a delete.
+local lastPresent
 local function PruneLayouts()
 	local manager = EditModeManagerFrame
 	local layouts = manager and manager.layoutInfo and manager.layoutInfo.layouts
@@ -235,13 +239,34 @@ local function PruneLayouts()
 			present[layout.layoutType .. ":" .. layout.layoutName] = true
 		end
 	end
+	local positions = Positions()
+	if lastPresent then
+		local gone, added
+		local goneCount, addedCount = 0, 0
+		for key in pairs(lastPresent) do
+			if not present[key] then
+				gone, goneCount = key, goneCount + 1
+			end
+		end
+		for key in pairs(present) do
+			if not lastPresent[key] then
+				added, addedCount = key, addedCount + 1
+			end
+		end
+		if goneCount == 1 and addedCount == 1 and positions[gone] and positions[added] == nil then
+			positions[added], positions[gone] = positions[gone], nil
+		end
+	end
+	lastPresent = present
 	local active = LayoutKey()
 	if not active:find("^[12]:") or not present[active] then
 		return
 	end
-	local positions = Positions()
 	for key in pairs(positions) do
-		if key:find("^[12]:") and not present[key] then
+		-- Account layouts (type 1) only: the list holds just this
+		-- character's own layouts (type 2), while the saved positions are
+		-- account-wide - pruning type 2 would wipe every alt's placements.
+		if key:find("^1:") and not present[key] then
 			positions[key] = nil
 		end
 	end
@@ -291,7 +316,13 @@ local function Rect(frame, anyhow)
 	if not (Plain(left) and Plain(bottom) and Plain(width) and Plain(height)) then
 		return nil
 	end
-	local scale = ScaleToParent(frame)
+	-- The scale gets the same guard as the rect: a Blizzard frame's effective
+	-- scale may come back secret (arithmetic on it errors) or fail to read.
+	local okS, frameScale = pcall(frame.GetEffectiveScale, frame)
+	if not okS or not Plain(frameScale) then
+		return nil
+	end
+	local scale = frameScale / UIParent:GetEffectiveScale()
 	return left * scale, bottom * scale, (left + width) * scale, (bottom + height) * scale
 end
 
@@ -538,9 +569,28 @@ function EditMode:SetPreviewing(on)
 	end
 end
 
+-- The hand whose bar is being dragged, so leaving Edit Mode mid-drag can
+-- end the drag (a hidden handle gets no OnDragStop).
+local dragging
+
+local function FinishDrag(hand)
+	if dragging ~= hand then
+		return
+	end
+	dragging = nil
+	local bar = bars[hand]
+	bar:StopMovingOrSizing()
+	StopPreview()
+	-- On drop: snap, then store.
+	Store(hand, Snap(bar))
+end
+
 local function SetActive(active)
 	Addon.editMode = active
 	if not active then
+		if dragging then
+			FinishDrag(dragging)
+		end
 		Select(nil)
 		StopPreview()
 	end
@@ -583,14 +633,12 @@ local function BuildHandle(hand)
 	end)
 	handle:SetScript("OnDragStart", function()
 		Select(hand)
+		dragging = hand
 		bar:StartMoving()
 		StartPreview(bar)
 	end)
 	handle:SetScript("OnDragStop", function()
-		bar:StopMovingOrSizing()
-		StopPreview()
-		-- On drop: snap, then store.
-		Store(hand, Snap(bar))
+		FinishDrag(hand)
 	end)
 	ShowKit(handle, KITS.highlight)
 	handle:Hide()

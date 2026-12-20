@@ -8,6 +8,7 @@ externals:
 ignore:
   - README.md
   - AGENTS.md
+  - GLOSSARY.md
   - docs
 
 manual-changelog:

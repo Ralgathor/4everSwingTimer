@@ -30,7 +30,7 @@ The library ships embedded — no separate installation needed.
 | Ranged | Auto Shot / wand |
 
 Visibility modes (like the game's own swing timer): *While swinging*, *In
-combat*, or *Always* (when the hand has a weapon equipped). Bar style: *Native*
+combat*, *Always* (when the hand has a weapon equipped), or *Hidden*. Bar style: *Native*
 (reuses the game's own swing timer art) or *Flat* (plain colored bars, with
 curated palettes chosen so the queued/interrupt/delay/haste colors always
 read).
@@ -40,7 +40,7 @@ read).
 | Command | Action |
 |---|---|
 | `/4everswingtimer` (alias `/everswing`) | open settings, or run a subcommand |
-| `/4everswingtimer test` | animate a fake 2.0s swing on all enabled bars |
+| `/4everswingtimer test` | animate a fake 2.0s swing on all enabled bars (a hand with a real swing running keeps it) |
 | `... test interrupt` / `haste` / `delay` / `queued` | trigger any effect on demand (replayed on a fake swing when none is running) |
 | `... test effects` | play all effects in sequence |
 | `... reset` | reset every bar position for the current Edit Mode layout |
@@ -51,7 +51,8 @@ snaps to the game's own frames, the other bars and the grid), and click it for i
 scale, opacity, width, height, visibility and range feedback (all per hand, plus the queued-attack highlight on the main hand); bar style, colors and direction are in the addon options,
 plus the test previews. The position is remembered per Edit Mode layout.
 
-Settings are per-character and also available under Game Settings > Addons.
+Settings are shared by all your characters and also available under Game
+Settings > Addons.
 
 ## The game's own swing timer
 
@@ -79,7 +80,8 @@ the engine applies new weapon speeds at the next swing, so an in-flight swing is
 never rescaled. The next swing starts with the new speed.
 
 **No off-hand bar?** You need a weapon in both hands. **No ranged bar?** Equip a
-ranged weapon and start Auto Shot.
+ranged weapon (bow, gun, crossbow, thrown or wand) and start Auto Shot.
+Librams, idols and totems sit in the same slot but never get a bar.
 
 **Target swing timer?** WoW: Forever provides no API for target swings, so
 there is nothing to show — the addon is player-only on purpose.

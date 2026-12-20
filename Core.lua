@@ -199,11 +199,15 @@ frame:SetScript("OnEvent", function(_, event, arg1)
 			end
 			-- Feedback is per hand now (Edit Mode panel): the old global queued
 			-- highlight goes to the main hand, the old range feedback to every hand.
+			-- A DB can carry hands without every hand's table (ApplyDefaults has
+			-- not run yet), so create the table before writing into it.
 			if saved.highlightQueued ~= nil then
+				saved.hands.mainhand = saved.hands.mainhand or {}
 				saved.hands.mainhand.highlightQueued = saved.highlightQueued
 			end
 			if saved.rangeFeedback ~= nil then
 				for _, hand in ipairs(Addon.HAND_ORDER) do
+					saved.hands[hand] = saved.hands[hand] or {}
 					saved.hands[hand].rangeFeedback = saved.rangeFeedback
 				end
 			end
@@ -257,7 +261,12 @@ end)
 
 function Addon:OnEnable()
 	self.inCombat = UnitAffectingCombat("player")
-	local lib, minor = LibStub:GetLibrary(LIB_MAJOR, true)
+	-- LibStub ships in the same Libs/ folder as the library: guard it too, so
+	-- a package without Libs/ gets the message below, not a Lua error.
+	local lib, minor
+	if LibStub then
+		lib, minor = LibStub:GetLibrary(LIB_MAJOR, true)
+	end
 	if not lib then
 		self:Print("LibClassicSwingTimerAPI is missing. Bars are disabled; the library ships embedded, so a reinstall should fix this.")
 		return
@@ -317,11 +326,7 @@ end
 -- the session). One line per event in dispatch order: "EVENT GetTime ...".
 -- Same-frame events share a GetTime stamp, and their file order is the
 -- engine's dispatch order.
-local function TraceRecord(prefix, ...)
-	local t = FourEverSwingTimerTrace
-	if not t or not t.recording then
-		return
-	end
+local function AppendTrace(t, prefix, ...)
 	local n = (t.n or 0) + 1
 	t.n = n
 	local parts = { prefix, string.format("%.3f", GetTime()) }
@@ -329,6 +334,14 @@ local function TraceRecord(prefix, ...)
 		parts[#parts + 1] = tostring((select(i, ...)))
 	end
 	t[n] = table.concat(parts, " ")
+end
+
+local function TraceRecord(prefix, ...)
+	local t = FourEverSwingTimerTrace
+	if not t or not t.recording then
+		return
+	end
+	AppendTrace(t, prefix, ...)
 end
 
 function Addon:ToggleTrace()
@@ -412,13 +425,7 @@ local function ProbeRecord(...)
 	if not t then
 		return
 	end
-	local n = (t.n or 0) + 1
-	t.n = n
-	local parts = { "RANGEPROBE", string.format("%.3f", GetTime()) }
-	for i = 1, select("#", ...) do
-		parts[#parts + 1] = tostring((select(i, ...)))
-	end
-	t[n] = table.concat(parts, " ")
+	AppendTrace(t, "RANGEPROBE", ...)
 end
 
 function Addon:RangeProbeSample()
@@ -523,6 +530,8 @@ SLASH_4EVERSWINGTIMER2 = "/everswing"
 
 SlashCmdList["4EVERSWINGTIMER"] = function(msg)
 	local command, arg = strtrim(msg or ""):lower():match("^(%S+)%s*(.-)$")
+	-- An empty message matches nothing: the bare command opens the settings.
+	command, arg = command or "", arg or ""
 	if command == "" or command == "config" or command == "options" then
 		Addon.Options:Open()
 	elseif command == "lock" or command == "unlock" then

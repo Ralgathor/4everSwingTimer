@@ -36,9 +36,19 @@ local VAR_PREFIX = "4everSwingTimer."
 -- Helpers
 -- ---------------------------------------------------------------------------
 
-local function ProxyBoolean(variable, name, defaultValue, getValue, setValue)
-	return Settings.RegisterProxySetting(category, variable, Settings.VarType.Boolean, name,
-		defaultValue, getValue, setValue)
+-- A text-readout checkbox on Addon.db[variable], applied live to the bars'
+-- text.
+local function TextCheckbox(variable, name, tooltip)
+	local setting = Settings.RegisterProxySetting(category, VAR_PREFIX .. variable, Settings.VarType.Boolean, name,
+		Addon.DEFAULTS[variable],
+		function()
+			return Addon.db[variable]
+		end,
+		function(value)
+			Addon.db[variable] = value
+			Addon.Bars:ApplyText()
+		end)
+	Settings.CreateCheckbox(category, setting, tooltip)
 end
 
 -- A section header; the layout's AddInitializer and the header initializer
@@ -61,7 +71,7 @@ end
 -- A string dropdown on Addon.db[variable], applied live through onSet.
 local function StringDropdown(variable, name, entries, tooltip, onSet)
 	local setting = Settings.RegisterProxySetting(category, VAR_PREFIX .. variable, Settings.VarType.String, name,
-		Addon.db[variable],
+		Addon.DEFAULTS[variable],
 		function()
 			return Addon.db[variable]
 		end,
@@ -82,7 +92,6 @@ function Options:Init()
 	if category then
 		return
 	end
-	local db = Addon.db
 	category, layout = Settings.RegisterVerticalLayoutCategory(Addon.name)
 	Settings.RegisterAddOnCategory(category)
 
@@ -112,40 +121,13 @@ function Options:Init()
 		function() Addon.Bars:ApplyAll() end)
 
 	Header("Text", "The readouts on each bar.")
-	Settings.CreateCheckbox(category,
-		ProxyBoolean(VAR_PREFIX .. "showTime", "Show remaining time", db.showTime,
-			function() return db.showTime end,
-			function(value)
-				db.showTime = value
-				Addon.Bars:ApplyText()
-			end),
+	TextCheckbox("showTime", "Show remaining time",
 		"Remaining swing time with one decimal.")
-
-	Settings.CreateCheckbox(category,
-		ProxyBoolean(VAR_PREFIX .. "showSpeed", "Show weapon speed", db.showSpeed,
-			function() return db.showSpeed end,
-			function(value)
-				db.showSpeed = value
-				Addon.Bars:ApplyText()
-			end),
+	TextCheckbox("showSpeed", "Show weapon speed",
 		"Show the weapon swing speed next to the time.")
-
-	Settings.CreateCheckbox(category,
-		ProxyBoolean(VAR_PREFIX .. "showLabel", "Show hand label", db.showLabel,
-			function() return db.showLabel end,
-			function(value)
-				db.showLabel = value
-				Addon.Bars:ApplyText()
-			end),
+	TextCheckbox("showLabel", "Show hand label",
 		"Main Hand / Off Hand / Ranged label on the left of each bar.")
-
-	Settings.CreateCheckbox(category,
-		ProxyBoolean(VAR_PREFIX .. "showDelta", "Show main/off-hand delta", db.showDelta,
-			function() return db.showDelta end,
-			function(value)
-				db.showDelta = value
-				Addon.Bars:ApplyText()
-			end),
+	TextCheckbox("showDelta", "Show main/off-hand delta",
 		"Off-hand bar only: the swing delta between hands, useful for dual wielders.")
 end
 
