@@ -1,0 +1,8 @@
+{
+  "ignore": ["Libs/", "docs/"],
+  "flavors": ["forever"],
+  "globals": {
+    "read": ["SWING_TIMER_MAIN_HAND", "SWING_TIMER_OFF_HAND", "SWING_TIMER_RANGED"],
+    "write": ["FourEverSwingTimer"]
+  }
+}

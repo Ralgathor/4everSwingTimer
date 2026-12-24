@@ -53,7 +53,7 @@ end
 local function DropdownOptions(entries)
 	local container = Settings.CreateControlTextContainer()
 	for i = 1, #entries do
-		container:Add(entries[i][1], entries[i][2], nil, Settings.ControlType.Radio)
+		container:Add(entries[i][1], entries[i][2])
 	end
 	return container:GetData()
 end

@@ -1,0 +1,33 @@
+# Static check with wowlua-ls. Separate from package_and_release.yml, which publishes on tags.
+name: Lint
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  wowlua-ls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      WOWLUA_LS_VERSION: v1.0.0
+      # From an earlier download, not a publisher checksum.
+      WOWLUA_LS_SHA256: 9264acab5246ee607e78c26caff0451fd4a02c4c7e93ceca10f1785229bea9d5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Install wowlua-ls
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/wowlua_ls" \
+            "https://github.com/TradeSkillMaster/wowlua-ls/releases/download/${WOWLUA_LS_VERSION}/wowlua_ls-x86_64-unknown-linux-gnu"
+          echo "${WOWLUA_LS_SHA256}  $RUNNER_TEMP/wowlua_ls" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/wowlua_ls"
+
+      - name: Check
+        run: '"$RUNNER_TEMP/wowlua_ls" check .'

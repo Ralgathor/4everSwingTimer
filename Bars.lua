@@ -16,6 +16,7 @@ local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local IsCurrentSpell = C_Spell and C_Spell.IsCurrentSpell
 local GetCVar = GetCVar
 local BASE_FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+local GetItemClassInfo = (C_Item and C_Item.GetItemClassInfo) or _G.GetItemClassInfo
 -- Off-hand weapon check, two layers: the localized item-class name when
 -- GetItemClassInfo exists, plus the locale-independent numeric item classID
 -- (Weapon = 2) from GetItemInfo's extended returns as a fallback.
